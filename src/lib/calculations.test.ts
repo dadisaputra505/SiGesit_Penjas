@@ -6,6 +6,7 @@ import {
   calcIMT,
   calcTKJI,
   getAttendanceStats,
+  getClassSummaries,
   getStudentSummary,
   groupGenderStats,
   parseCSV,
@@ -105,4 +106,15 @@ test('parseCSV handles BOM, quoted commas, and semicolons', () => {
   const parsed2 = parseCSV(csvSemi);
   assert.equal(parsed2.data[0].nama, 'Ani');
   assert.equal(parsed2.data[0].jk, 'P');
+});
+
+test('getClassSummaries matches getStudentSummary for every student', () => {
+  const db = createSeedDatabase();
+  const classId = 'cls_mxur684j_42ug8';
+  const students = db.students.filter((s) => s.classId === classId);
+  const batch = getClassSummaries(db, students, classId, 'Penjas');
+  assert.equal(batch.size, students.length);
+  for (const s of students) {
+    assert.deepEqual(batch.get(s.id), getStudentSummary(db, s.id, classId, 'Penjas'));
+  }
 });

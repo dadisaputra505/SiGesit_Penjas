@@ -1,33 +1,53 @@
-import type { AiDocument, Database, KebugaranGrade, PengetahuanGrade, SchoolInfo, Teacher } from '../types';
+import type {
+  AiDocument,
+  Database,
+  KebugaranGrade,
+  KeterampilanGrade,
+  PengetahuanGrade,
+  RemedialGrade,
+  SchoolInfo,
+  SikapGrade,
+  Teacher,
+} from '../types';
 import { defaultLogoDataUri } from './constants';
 import {
+  calcAttendanceStatsFromSessions,
   calcIMT,
   calcTKJI,
   fmtDate,
   fmtShortDate,
   getAllKeterampilanBanks,
-  getAttendanceStats,
+  getClassSummaries,
   getKeterampilanCriteria,
   getPengetahuanColumns,
   getSikapFormItems,
-  getStudentSummary,
   groupGenderStats,
   kktpVal,
   sortedSessionsForClass,
   visibleTpsForMapel,
 } from './calculations';
 
+const ESC_MAP: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 function esc(v: unknown): string {
-  return String(v ?? '').replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m] || m));
+  return String(v ?? '').replace(/[&<>"']/g, (m) => ESC_MAP[m]);
+}
+
+let cachedDefaultLogo = '';
+function getDefaultLogo(): string {
+  if (!cachedDefaultLogo) cachedDefaultLogo = defaultLogoDataUri();
+  return cachedDefaultLogo;
+}
+
+function resolveLogoSrc(school: SchoolInfo): string {
+  return school.logo && school.logo.startsWith('data:image/') ? school.logo : getDefaultLogo();
 }
 
 export function buildKopSuratHtml(school: SchoolInfo, isPreview = false): string {
-  const fallback = defaultLogoDataUri();
-  const logoSrc = school.logo && school.logo.startsWith('data:image/') ? school.logo : fallback;
+  const logoSrc = resolveLogoSrc(school).replace(/"/g, '&quot;');
   const inner = `<div style="border-bottom:3px double #000000; padding-bottom:10px;">
     <div style="display:flex; align-items:center; justify-content:space-between; gap:14px;">
       <div style="width:64px; flex-shrink:0; text-align:center;">
-        <img src="${esc(logoSrc)}" alt="Logo Sekolah" style="width:56px; height:56px; object-fit:contain; display:inline-block;" />
+        <img src="${logoSrc}" alt="Logo Sekolah" decoding="sync" style="width:56px; height:56px; object-fit:contain; display:inline-block;" />
       </div>
       <div style="flex:1; text-align:center; line-height:1.3;">
         ${school.instansi ? `<div style="font-size:${isPreview ? '10px' : '11pt'}; font-weight:700; text-transform:uppercase; letter-spacing:0.35px;">${esc(school.instansi)}</div>` : ''}
@@ -42,18 +62,18 @@ export function buildKopSuratHtml(school: SchoolInfo, isPreview = false): string
 }
 
 function signBlockHtml(school: SchoolInfo, teacher: Teacher): string {
-  return `<div class="no-break" style="margin-top:26px; display:flex; justify-content:space-between; font-size:10pt; color:#000000;">
+  return `<div class="no-break" style="margin-top:24px; display:flex; justify-content:space-between; font-size:10pt; color:#000000;">
     <div style="width:44%; text-align:center;">
       <div>Mengetahui,</div>
       <div>Kepala Sekolah</div>
-      <div style="height:56px;"></div>
+      <div style="height:52px;"></div>
       <div style="font-weight:700; text-decoration:underline;">${esc(school.kepsekNama || '-')}</div>
       <div>NIP. ${esc(school.kepsekNip || '-')}</div>
     </div>
     <div style="width:44%; text-align:center;">
       <div>${esc(school.kota || '-')}, ${esc(fmtDate(school.tanggalCetak))}</div>
       <div>Guru Mata Pelajaran</div>
-      <div style="height:56px;"></div>
+      <div style="height:52px;"></div>
       <div style="font-weight:700; text-decoration:underline;">${esc(teacher.nama || '-')}</div>
       <div>NIP. ${esc(teacher.nip || '-')}</div>
     </div>
@@ -68,12 +88,35 @@ function metaHeader(db: Database, title: string, activeMapel: string, extra = ''
   </div>`;
 }
 
-export function triggerPrint(
-  db: Database,
-  teacher: Teacher,
-  bodyHtml: string,
-  landscape = false,
-): void {
+function getOrCreatePrintFrame(): HTMLIFrameElement {
+  let frame = document.getElementById('print-frame') as HTMLIFrameElement | null;
+  if (!frame) {
+    frame = document.createElement('iframe');
+    frame.id = 'print-frame';
+    frame.setAttribute('aria-hidden', 'true');
+    frame.setAttribute('tabindex', '-1');
+    // Offscreen without display:none so Firefox/Safari print iframe contents cleanly.
+    frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;opacity:0;pointer-events:none;';
+    document.body.appendChild(frame);
+  }
+  return frame;
+}
+
+function buildStandalonePrintDoc(sheetHtml: string, landscape: boolean): string {
+  return `<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Cetak Dokumen</title><style>
+@page { size: A4 ${landscape ? 'landscape' : 'portrait'}; margin: 11mm; }
+html, body { margin: 0; padding: 0; background: #ffffff; color: #000000; font-family: "Times New Roman", Times, serif; }
+.print-sheet { width: 100%; color: #000000; }
+.print-table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 9.5pt; }
+.print-table thead { display: table-header-group; }
+.print-table th, .print-table td { border: 1px solid #111827; padding: 4px 6px; color: #000000; vertical-align: middle; }
+.print-table th { background: #e5e7eb; font-weight: 700; text-align: center; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.print-table tr { break-inside: avoid; page-break-inside: avoid; }
+.no-break { break-inside: avoid; page-break-inside: avoid; }
+</style></head><body>${sheetHtml}</body></html>`;
+}
+
+function fallbackMainWindowPrint(sheetHtml: string, landscape: boolean): void {
   let pg = document.getElementById('print-page-style') as HTMLStyleElement | null;
   if (!pg) {
     pg = document.createElement('style');
@@ -83,18 +126,94 @@ export function triggerPrint(
   pg.textContent = `@page { size: A4 ${landscape ? 'landscape' : 'portrait'}; margin: 11mm; }`;
   const root = document.getElementById('print-root');
   if (!root) return;
-  root.innerHTML = `<div class="print-sheet">${buildKopSuratHtml(db.school, false)}${bodyHtml}${signBlockHtml(db.school, teacher)}</div>`;
-  setTimeout(() => {
-    window.print();
-  }, 120);
+  root.innerHTML = sheetHtml;
+
+  const cleanup = () => {
+    root.innerHTML = '';
+    window.removeEventListener('afterprint', cleanup);
+  };
+  window.addEventListener('afterprint', cleanup, { once: true });
+  requestAnimationFrame(() => window.print());
+}
+
+function printWhenReady(win: Window, doc: Document): void {
+  let printed = false;
+  const runPrint = () => {
+    if (printed) return;
+    printed = true;
+    const cleanup = () => {
+      try {
+        doc.body.innerHTML = '';
+      } catch {
+        // Ignore cross-origin cleanup failures.
+      }
+      win.removeEventListener('afterprint', cleanup);
+    };
+    win.addEventListener('afterprint', cleanup, { once: true });
+    win.focus();
+    win.print();
+  };
+
+  const img = doc.querySelector('img');
+  if (!img || (img.complete && img.naturalWidth > 0)) {
+    requestAnimationFrame(runPrint);
+    return;
+  }
+
+  // Cap waiting so a slow or invalid logo never stalls the print dialog.
+  const timer = window.setTimeout(runPrint, 80);
+  const done = () => {
+    window.clearTimeout(timer);
+    requestAnimationFrame(runPrint);
+  };
+  if (typeof img.decode === 'function') {
+    img.decode().then(done, done);
+  } else {
+    img.addEventListener('load', done, { once: true });
+    img.addEventListener('error', done, { once: true });
+  }
+}
+
+export function triggerPrint(
+  db: Database,
+  teacher: Teacher,
+  bodyHtml: string,
+  landscape = false,
+): void {
+  const sheetHtml = `<div class="print-sheet">${buildKopSuratHtml(db.school, false)}${bodyHtml}${signBlockHtml(db.school, teacher)}</div>`;
+  try {
+    const frame = getOrCreatePrintFrame();
+    const win = frame.contentWindow;
+    const doc = frame.contentDocument || win?.document;
+    if (!win || !doc) {
+      fallbackMainWindowPrint(sheetHtml, landscape);
+      return;
+    }
+    doc.open();
+    doc.write(buildStandalonePrintDoc(sheetHtml, landscape));
+    doc.close();
+    printWhenReady(win, doc);
+  } catch {
+    fallbackMainWindowPrint(sheetHtml, landscape);
+  }
+}
+
+function getSortedStudentsForClass(db: Database, classId: string) {
+  return db.students
+    .filter((s) => s.classId === classId)
+    .sort((a, b) => a.nama.localeCompare(b.nama, 'id'));
 }
 
 export const printReports = {
   kelas(db: Database, teacher: Teacher, classes: Database['classes'], mapel: string) {
+    const countMap = new Map<string, number>();
+    for (const s of db.students) {
+      countMap.set(s.classId, (countMap.get(s.classId) || 0) + 1);
+    }
     const rows = classes
       .map(
         (c, i) =>
-          `<tr><td style="text-align:center">${i + 1}</td><td>${esc(c.nama)}</td><td style="text-align:center">Fase ${esc(c.fase)}</td><td>${esc(c.waliKelas || '-')}</td><td style="text-align:center">${db.students.filter((s) => s.classId === c.id).length}</td></tr>`,
+          `<tr><td style="text-align:center">${i + 1}</td><td>${esc(c.nama)}</td><td style="text-align:center">Fase ${esc(c.fase)}</td><td>${esc(c.waliKelas || '-')}</td><td style="text-align:center">${countMap.get(c.id) || 0}</td></tr>`,
       )
       .join('');
     triggerPrint(
@@ -106,7 +225,7 @@ export const printReports = {
 
   siswa(db: Database, teacher: Teacher, classId: string, mapel: string) {
     const clsName = db.classes.find((c) => c.id === classId)?.nama || '-';
-    const list = db.students.filter((s) => s.classId === classId).sort((a, b) => a.nama.localeCompare(b.nama, 'id'));
+    const list = getSortedStudentsForClass(db, classId);
     const rows = list
       .map((s, i) => {
         const imt = calcIMT(s.tb, s.bb);
@@ -124,12 +243,13 @@ export const printReports = {
     const set = db.groups.find((g) => g.id === groupSetId);
     if (!set) return;
     const clsName = db.classes.find((c) => c.id === set.classId)?.nama || '-';
+    const studentMap = new Map(db.students.map((s) => [s.id, s]));
     const rows = set.items
       .map((it, i) => {
         const st = groupGenderStats(db.students, it.memberIds);
         const names = it.memberIds
           .map((mid) => {
-            const s = db.students.find((x) => x.id === mid);
+            const s = studentMap.get(mid);
             return s ? `${esc(s.nama)} (${s.jk})` : '';
           })
           .filter(Boolean)
@@ -185,10 +305,10 @@ export const printReports = {
     const clsName = db.classes.find((c) => c.id === classId)?.nama || '-';
     const sessions = sortedSessionsForClass(db, classId, mapel);
     const cols = sessions.map((s) => `<th>P${s.meetingNo}<br><span style="font-size:7.5pt;font-weight:400">${fmtShortDate(s.date)}</span></th>`).join('');
-    const list = db.students.filter((s) => s.classId === classId).sort((a, b) => a.nama.localeCompare(b.nama, 'id'));
+    const list = getSortedStudentsForClass(db, classId);
     const rows = list
       .map((st, i) => {
-        const stat = getAttendanceStats(db, st.id, classId, mapel);
+        const stat = calcAttendanceStatsFromSessions(sessions, st.id);
         const cells = sessions.map((s) => `<td style="text-align:center">${esc(s.records?.[st.id] || '-')}</td>`).join('');
         return `<tr><td style="text-align:center">${i + 1}</td><td>${esc(st.nama)}</td><td style="text-align:center">${st.jk}</td>${cells}<td style="text-align:center">${stat.counts.H}</td><td style="text-align:center">${stat.counts.BS}</td><td style="text-align:center">${stat.counts.CD}</td><td style="text-align:center">${stat.counts.S}</td><td style="text-align:center">${stat.counts.I}</td><td style="text-align:center">${stat.counts.A}</td><td style="text-align:center"><strong>${stat.pct === null ? '-' : stat.pct + '%'}</strong></td></tr>`;
       })
@@ -204,8 +324,8 @@ export const printReports = {
   absenBlanko(db: Database, teacher: Teacher, classId: string, mapel: string) {
     const clsName = db.classes.find((c) => c.id === classId)?.nama || '-';
     const cols = Array.from({ length: 12 }, (_, i) => `<th style="width:28px">P${i + 1}</th>`).join('');
-    const emptyCells = Array.from({ length: 12 }, () => '<td></td>').join('');
-    const list = db.students.filter((s) => s.classId === classId).sort((a, b) => a.nama.localeCompare(b.nama, 'id'));
+    const emptyCells = '<td></td>'.repeat(12);
+    const list = getSortedStudentsForClass(db, classId);
     const rows = list
       .map((st, i) => `<tr><td style="text-align:center">${i + 1}</td><td>${esc(st.nisn)}</td><td>${esc(st.nama)}</td><td style="text-align:center">${st.jk}</td>${emptyCells}</tr>`)
       .join('');
@@ -222,10 +342,16 @@ export const printReports = {
     const bank = getAllKeterampilanBanks(db)[rubricKey] || { label: rubricKey };
     const crits = getKeterampilanCriteria(db, rubricKey);
     const tp = db.tps.find((t) => t.id === tpId);
-    const list = db.students.filter((s) => s.classId === classId).sort((a, b) => a.nama.localeCompare(b.nama, 'id'));
+    const gradeMap = new Map<string, KeterampilanGrade>();
+    for (const g of db.grades.keterampilan) {
+      if (g.tpId === tpId && g.rubricKey === rubricKey && !gradeMap.has(g.studentId)) {
+        gradeMap.set(g.studentId, g);
+      }
+    }
+    const list = getSortedStudentsForClass(db, classId);
     const rows = list
       .map((s, i) => {
-        const g = db.grades.keterampilan.find((x) => x.studentId === s.id && x.tpId === tpId && x.rubricKey === rubricKey);
+        const g = gradeMap.get(s.id);
         const cells = crits.map((_, idx) => `<td style="text-align:center">${g?.criteria?.[idx] ?? '-'}</td>`).join('');
         return `<tr><td style="text-align:center">${i + 1}</td><td>${esc(s.nama)}</td><td style="text-align:center">${s.jk}</td>${cells}<td style="text-align:center"><strong>${g?.score ?? '-'}</strong></td><td>${esc(g?.note || '-')}</td></tr>`;
       })
@@ -239,10 +365,14 @@ export const printReports = {
 
   kebugaran(db: Database, teacher: Teacher, classId: string, mapel: string) {
     const clsName = db.classes.find((c) => c.id === classId)?.nama || '-';
-    const list = db.students.filter((s) => s.classId === classId).sort((a, b) => a.nama.localeCompare(b.nama, 'id'));
+    const gradeMap = new Map<string, KebugaranGrade>();
+    for (const g of db.grades.kebugaran) {
+      if (!gradeMap.has(g.studentId)) gradeMap.set(g.studentId, g);
+    }
+    const list = getSortedStudentsForClass(db, classId);
     const rows = list
       .map((s, i) => {
-        const r: Partial<KebugaranGrade> = db.grades.kebugaran.find((x) => x.studentId === s.id) || {};
+        const r: Partial<KebugaranGrade> = gradeMap.get(s.id) || {};
         const calc = calcTKJI(s.jk, r);
         return `<tr><td style="text-align:center">${i + 1}</td><td>${esc(s.nama)}</td><td style="text-align:center">${s.jk}</td><td style="text-align:center">${esc(r.lari60 || '-')}</td><td style="text-align:center">${esc(r.gantung || '-')}</td><td style="text-align:center">${esc(r.baring || '-')}</td><td style="text-align:center">${esc(r.loncat || '-')}</td><td style="text-align:center">${esc(r.lariJauh || '-')}</td><td style="text-align:center"><strong>${calc.score ?? '-'}</strong></td><td style="text-align:center">${esc(calc.category)}</td></tr>`;
       })
@@ -259,10 +389,16 @@ export const printReports = {
     const clsName = db.classes.find((c) => c.id === classId)?.nama || '-';
     const cols = getPengetahuanColumns(db);
     const kktp = kktpVal(db);
-    const list = db.students.filter((s) => s.classId === classId).sort((a, b) => a.nama.localeCompare(b.nama, 'id'));
+    const gradeMap = new Map<string, PengetahuanGrade>();
+    for (const g of db.grades.pengetahuan) {
+      if ((g.mapel || 'Penjas') === effMapel && !gradeMap.has(g.studentId)) {
+        gradeMap.set(g.studentId, g);
+      }
+    }
+    const list = getSortedStudentsForClass(db, classId);
     const rows = list
       .map((s, i) => {
-        const r: Partial<PengetahuanGrade> = db.grades.pengetahuan.find((x) => x.studentId === s.id && (x.mapel || 'Penjas') === effMapel) || {};
+        const r: Partial<PengetahuanGrade> = gradeMap.get(s.id) || {};
         const vals = cols.map((c) => r[c.key]);
         const nums = vals.map((v) => (v === '' || v === undefined ? NaN : Number(v))).filter(Number.isFinite);
         const avg = nums.length ? Math.round((nums.reduce((a, b) => a + b, 0) / nums.length) * 10) / 10 : null;
@@ -281,10 +417,16 @@ export const printReports = {
     const clsName = db.classes.find((c) => c.id === classId)?.nama || '-';
     const items = getSikapFormItems(db, formKey);
     const tp = db.tps.find((t) => t.id === tpId);
-    const list = db.students.filter((s) => s.classId === classId).sort((a, b) => a.nama.localeCompare(b.nama, 'id'));
+    const gradeMap = new Map<string, SikapGrade>();
+    for (const g of db.grades.sikap) {
+      if (g.tpId === tpId && (g.formKey || 'default') === formKey && !gradeMap.has(g.studentId)) {
+        gradeMap.set(g.studentId, g);
+      }
+    }
+    const list = getSortedStudentsForClass(db, classId);
     const rows = list
       .map((s, i) => {
-        const g = db.grades.sikap.find((x) => x.studentId === s.id && x.tpId === tpId && (x.formKey || 'default') === formKey);
+        const g = gradeMap.get(s.id);
         const cells = items.map((_, idx) => `<td style="text-align:center">${g?.criteria?.[idx] ?? '-'}</td>`).join('');
         return `<tr><td style="text-align:center">${i + 1}</td><td>${esc(s.nama)}</td>${cells}<td style="text-align:center"><strong>${g?.score ?? '-'}</strong></td><td>${esc(g?.note || '-')}</td></tr>`;
       })
@@ -299,14 +441,20 @@ export const printReports = {
   remedial(db: Database, teacher: Teacher, classId: string, effMapel: string, rule: string) {
     const clsName = db.classes.find((c) => c.id === classId)?.nama || '-';
     const kktp = kktpVal(db);
-    const list = db.students.filter((s) => s.classId === classId).sort((a, b) => a.nama.localeCompare(b.nama, 'id'));
+    const list = getSortedStudentsForClass(db, classId);
+    const summaries = getClassSummaries(db, list, classId, effMapel);
+    const remMap = new Map<string, RemedialGrade>();
+    for (const r of db.grades.remedial) {
+      if ((r.mapel || 'Penjas') === effMapel && !remMap.has(r.studentId)) {
+        remMap.set(r.studentId, r);
+      }
+    }
     const rows = list
       .map((student) => {
-        const sum = getStudentSummary(db, student.id, classId, effMapel);
+        const sum = summaries.get(String(student.id))!;
         const originVal =
           rule === 'akhir' ? sum.rawAkhir : rule === 'keterampilan' ? sum.ket : rule === 'kebugaran' ? sum.kebugaran : rule === 'pengetahuan' ? sum.pengetahuan : sum.sikap;
-        const rem = db.grades.remedial.find((r) => r.studentId === student.id && (r.mapel || 'Penjas') === effMapel);
-        return { student, originVal, rem };
+        return { student, originVal, rem: remMap.get(student.id) };
       })
       .filter((x) => x.originVal !== null && x.originVal < kktp)
       .map((x, i) => {
@@ -324,10 +472,11 @@ export const printReports = {
 
   leger(db: Database, teacher: Teacher, classId: string, mapel: string) {
     const clsName = db.classes.find((c) => c.id === classId)?.nama || '-';
-    const list = db.students.filter((s) => s.classId === classId).sort((a, b) => a.nama.localeCompare(b.nama, 'id'));
+    const list = getSortedStudentsForClass(db, classId);
+    const summaries = getClassSummaries(db, list, classId, mapel);
     const rows = list
       .map((s, i) => {
-        const sum = getStudentSummary(db, s.id, classId, mapel);
+        const sum = summaries.get(String(s.id))!;
         return `<tr><td style="text-align:center">${i + 1}</td><td>${esc(s.nama)}</td><td style="text-align:center">${s.jk}</td><td style="text-align:center">${sum.ket ?? '-'}</td><td style="text-align:center">${sum.kebugaran ?? '-'}</td><td style="text-align:center">${sum.pengetahuan ?? '-'}</td><td style="text-align:center">${sum.sikap ?? '-'}</td><td style="text-align:center">${sum.kehadiran === null ? '-' : sum.kehadiran + '%'}</td><td style="text-align:center"><strong>${sum.akhir ?? '-'}${sum.remApplied ? ' (R)' : ''}</strong></td><td style="text-align:center"><strong>${sum.predikat}</strong></td><td style="text-align:center">${sum.status}</td><td style="font-size:8.5pt">${esc(sum.deskripsi)}</td></tr>`;
       })
       .join('');

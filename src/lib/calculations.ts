@@ -269,13 +269,17 @@ export function visibleTpsForMapel(db: Database, activeMapel: string): TpItem[] 
 }
 
 export function sortedSessionsForClass(db: Database, classId: string, activeMapel: string): AttendanceSession[] {
+  const cid = String(classId);
+  const isAll = !activeMapel || activeMapel === 'ALL';
+  const targetMapel = String(activeMapel);
+  const tpMap = isAll ? null : new Map((db.tps || []).map((t) => [String(t.id), t]));
   return (db.attendanceSessions || [])
     .filter((a) => {
-      if (String(a.classId) !== String(classId)) return false;
-      if (!activeMapel || activeMapel === 'ALL') return true;
-      const tp = db.tps.find((t) => String(t.id) === String(a.tpId));
+      if (String(a.classId) !== cid) return false;
+      if (isAll) return true;
+      const tp = tpMap?.get(String(a.tpId));
       const sesMapel = a.mapel || tp?.mapel || 'Penjas';
-      return String(sesMapel) === String(activeMapel);
+      return String(sesMapel) === targetMapel;
     })
     .sort((a, b) => Number(a.meetingNo || 0) - Number(b.meetingNo || 0) || String(a.date || '').localeCompare(String(b.date || '')));
 }
@@ -287,6 +291,26 @@ export interface AttendanceStats {
   pct: number | null;
 }
 
+export function calcAttendanceStatsFromSessions(
+  sessions: AttendanceSession[],
+  studentId: string,
+): AttendanceStats {
+  const sid = String(studentId);
+  const counts: Record<AbsenCode, number> = { H: 0, BS: 0, CD: 0, S: 0, I: 0, A: 0 };
+  let recorded = 0;
+  let weighted = 0;
+  for (let i = 0; i < sessions.length; i++) {
+    const code = sessions[i].records?.[sid];
+    if (code && ABSEN_META[code]) {
+      counts[code]++;
+      recorded++;
+      weighted += ABSEN_META[code].weight;
+    }
+  }
+  const pct = recorded > 0 ? round1((weighted / recorded) * 100) : null;
+  return { counts, recorded, totalSessions: sessions.length, pct };
+}
+
 export function getAttendanceStats(
   db: Database,
   studentId: string,
@@ -294,19 +318,7 @@ export function getAttendanceStats(
   activeMapel: string,
 ): AttendanceStats {
   const sessions = sortedSessionsForClass(db, classId, activeMapel);
-  const counts: Record<AbsenCode, number> = { H: 0, BS: 0, CD: 0, S: 0, I: 0, A: 0 };
-  let recorded = 0;
-  let weighted = 0;
-  sessions.forEach((s) => {
-    const code = s.records?.[String(studentId)];
-    if (code && ABSEN_META[code]) {
-      counts[code]++;
-      recorded++;
-      weighted += ABSEN_META[code].weight;
-    }
-  });
-  const pct = recorded > 0 ? round1((weighted / recorded) * 100) : null;
-  return { counts, recorded, totalSessions: sessions.length, pct };
+  return calcAttendanceStatsFromSessions(sessions, studentId);
 }
 
 export interface StudentSummary {
@@ -324,52 +336,16 @@ export interface StudentSummary {
   deskripsi: string;
 }
 
-export function getStudentSummary(
+function finalizeStudentSummary(
   db: Database,
-  studentId: string,
-  classId: string,
-  activeMapel: string,
+  st: Student | undefined,
+  ket: number | null,
+  kebugaran: number | null,
+  pengetahuan: number | null,
+  sikap: number | null,
+  kehadiran: number | null,
+  remScore: number | null,
 ): StudentSummary {
-  const sid = String(studentId);
-  const isAllMapel = !activeMapel || activeMapel === 'ALL';
-  const visTps = visibleTpsForMapel(db, activeMapel);
-  const visibleTpIds = new Set(visTps.map((t) => String(t.id)));
-
-  const ktList = db.grades.keterampilan
-    .filter(
-      (g) =>
-        String(g.studentId) === sid &&
-        g.score !== null &&
-        Number.isFinite(Number(g.score)) &&
-        (isAllMapel || !g.tpId || visibleTpIds.has(String(g.tpId))),
-    )
-    .map((g) => Number(g.score));
-  const ket = ktList.length ? round1(ktList.reduce((a, b) => a + b, 0) / ktList.length) : null;
-
-  const st = db.students.find((s) => String(s.id) === sid);
-  const kbObj = db.grades.kebugaran.find((g) => String(g.studentId) === sid);
-  const kebugaran = kbObj ? calcTKJI(st?.jk || 'L', kbObj).score : null;
-
-  const pgMatches = db.grades.pengetahuan.filter(
-    (g) => String(g.studentId) === sid && (isAllMapel || String(g.mapel || 'Penjas') === String(activeMapel)),
-  );
-  const pgAvgs = pgMatches.map((rec) => avgPengetahuan(db, rec)).filter((v): v is number => v !== null);
-  const pengetahuan = pgAvgs.length ? round1(pgAvgs.reduce((a, b) => a + b, 0) / pgAvgs.length) : null;
-
-  const skList = db.grades.sikap
-    .filter(
-      (g) =>
-        String(g.studentId) === sid &&
-        g.score !== null &&
-        Number.isFinite(Number(g.score)) &&
-        (isAllMapel || !g.tpId || visibleTpIds.has(String(g.tpId))),
-    )
-    .map((g) => Number(g.score));
-  const sikap = skList.length ? round1(skList.reduce((a, b) => a + b, 0) / skList.length) : null;
-
-  const att = getAttendanceStats(db, sid, classId || st?.classId || '', activeMapel);
-  const kehadiran = att.pct;
-
   const w = db.settings.weights || DEFAULT_WEIGHTS;
   const pairs: Array<[number | null, number]> = [
     [ket, Number(w.keterampilan) || 0],
@@ -382,10 +358,6 @@ export function getStudentSummary(
   const wSum = validPairs.reduce((a, [, wt]) => a + wt, 0);
   const rawAkhir = wSum > 0 ? round1(validPairs.reduce((a, [v, wt]) => a + v * wt, 0) / wSum) : null;
 
-  const rem = db.grades.remedial.find(
-    (r) => String(r.studentId) === sid && (isAllMapel || String(r.mapel || 'Penjas') === String(activeMapel)),
-  );
-  const remScore = rem && rem.score !== '' && Number.isFinite(Number(rem.score)) ? Number(rem.score) : null;
   const kktp = kktpVal(db);
   let akhir = rawAkhir;
   const remApplied = remScore !== null && rawAkhir !== null && rawAkhir < kktp && remScore > rawAkhir;
@@ -435,6 +407,147 @@ export function getStudentSummary(
     status,
     deskripsi,
   };
+}
+
+export function getStudentSummary(
+  db: Database,
+  studentId: string,
+  classId: string,
+  activeMapel: string,
+): StudentSummary {
+  const sid = String(studentId);
+  const isAllMapel = !activeMapel || activeMapel === 'ALL';
+  const visTps = visibleTpsForMapel(db, activeMapel);
+  const visibleTpIds = new Set(visTps.map((t) => String(t.id)));
+
+  const ktList = db.grades.keterampilan
+    .filter(
+      (g) =>
+        String(g.studentId) === sid &&
+        g.score !== null &&
+        Number.isFinite(Number(g.score)) &&
+        (isAllMapel || !g.tpId || visibleTpIds.has(String(g.tpId))),
+    )
+    .map((g) => Number(g.score));
+  const ket = ktList.length ? round1(ktList.reduce((a, b) => a + b, 0) / ktList.length) : null;
+
+  const st = db.students.find((s) => String(s.id) === sid);
+  const kbObj = db.grades.kebugaran.find((g) => String(g.studentId) === sid);
+  const kebugaran = kbObj ? calcTKJI(st?.jk || 'L', kbObj).score : null;
+
+  const pgMatches = db.grades.pengetahuan.filter(
+    (g) => String(g.studentId) === sid && (isAllMapel || String(g.mapel || 'Penjas') === String(activeMapel)),
+  );
+  const pgAvgs = pgMatches.map((rec) => avgPengetahuan(db, rec)).filter((v): v is number => v !== null);
+  const pengetahuan = pgAvgs.length ? round1(pgAvgs.reduce((a, b) => a + b, 0) / pgAvgs.length) : null;
+
+  const skList = db.grades.sikap
+    .filter(
+      (g) =>
+        String(g.studentId) === sid &&
+        g.score !== null &&
+        Number.isFinite(Number(g.score)) &&
+        (isAllMapel || !g.tpId || visibleTpIds.has(String(g.tpId))),
+    )
+    .map((g) => Number(g.score));
+  const sikap = skList.length ? round1(skList.reduce((a, b) => a + b, 0) / skList.length) : null;
+
+  const att = getAttendanceStats(db, sid, classId || st?.classId || '', activeMapel);
+  const rem = db.grades.remedial.find(
+    (r) => String(r.studentId) === sid && (isAllMapel || String(r.mapel || 'Penjas') === String(activeMapel)),
+  );
+  const remScore = rem && rem.score !== '' && Number.isFinite(Number(rem.score)) ? Number(rem.score) : null;
+
+  return finalizeStudentSummary(db, st, ket, kebugaran, pengetahuan, sikap, att.pct, remScore);
+}
+
+/**
+ * Batch O(N) summary computation for a whole class so reports/printing avoid
+ * repeatedly filtering and sorting grade and attendance arrays per student.
+ */
+export function getClassSummaries(
+  db: Database,
+  students: Student[],
+  classId: string,
+  activeMapel: string,
+): Map<string, StudentSummary> {
+  const isAllMapel = !activeMapel || activeMapel === 'ALL';
+  const targetMapel = String(activeMapel);
+  const visibleTpIds = new Set(visibleTpsForMapel(db, activeMapel).map((t) => String(t.id)));
+  const sessions = sortedSessionsForClass(db, classId, activeMapel);
+
+  const ktMap = new Map<string, { sum: number; count: number }>();
+  for (const g of db.grades.keterampilan) {
+    if (g.score === null || !Number.isFinite(Number(g.score))) continue;
+    if (!isAllMapel && g.tpId && !visibleTpIds.has(String(g.tpId))) continue;
+    const sid = String(g.studentId);
+    const cur = ktMap.get(sid);
+    const val = Number(g.score);
+    if (cur) {
+      cur.sum += val;
+      cur.count += 1;
+    } else {
+      ktMap.set(sid, { sum: val, count: 1 });
+    }
+  }
+
+  const kbMap = new Map(db.grades.kebugaran.map((g) => [String(g.studentId), g]));
+
+  const pgMap = new Map<string, { sum: number; count: number }>();
+  for (const g of db.grades.pengetahuan) {
+    if (!isAllMapel && String(g.mapel || 'Penjas') !== targetMapel) continue;
+    const avg = avgPengetahuan(db, g);
+    if (avg === null) continue;
+    const sid = String(g.studentId);
+    const cur = pgMap.get(sid);
+    if (cur) {
+      cur.sum += avg;
+      cur.count += 1;
+    } else {
+      pgMap.set(sid, { sum: avg, count: 1 });
+    }
+  }
+
+  const skMap = new Map<string, { sum: number; count: number }>();
+  for (const g of db.grades.sikap) {
+    if (g.score === null || !Number.isFinite(Number(g.score))) continue;
+    if (!isAllMapel && g.tpId && !visibleTpIds.has(String(g.tpId))) continue;
+    const sid = String(g.studentId);
+    const cur = skMap.get(sid);
+    const val = Number(g.score);
+    if (cur) {
+      cur.sum += val;
+      cur.count += 1;
+    } else {
+      skMap.set(sid, { sum: val, count: 1 });
+    }
+  }
+
+  const remMap = new Map<string, number>();
+  for (const r of db.grades.remedial) {
+    if (!isAllMapel && String(r.mapel || 'Penjas') !== targetMapel) continue;
+    const sid = String(r.studentId);
+    if (!remMap.has(sid) && r.score !== '' && Number.isFinite(Number(r.score))) {
+      remMap.set(sid, Number(r.score));
+    }
+  }
+
+  const result = new Map<string, StudentSummary>();
+  for (const st of students) {
+    const sid = String(st.id);
+    const ktAgg = ktMap.get(sid);
+    const ket = ktAgg ? round1(ktAgg.sum / ktAgg.count) : null;
+    const kbObj = kbMap.get(sid);
+    const kebugaran = kbObj ? calcTKJI(st.jk || 'L', kbObj).score : null;
+    const pgAgg = pgMap.get(sid);
+    const pengetahuan = pgAgg ? round1(pgAgg.sum / pgAgg.count) : null;
+    const skAgg = skMap.get(sid);
+    const sikap = skAgg ? round1(skAgg.sum / skAgg.count) : null;
+    const att = calcAttendanceStatsFromSessions(sessions, sid);
+    const remScore = remMap.has(sid) ? remMap.get(sid)! : null;
+    result.set(sid, finalizeStudentSummary(db, st, ket, kebugaran, pengetahuan, sikap, att.pct, remScore));
+  }
+  return result;
 }
 
 export function groupGenderStats(students: Student[], memberIds: string[]) {

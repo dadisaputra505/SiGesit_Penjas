@@ -339,15 +339,14 @@ html[data-theme="dark"] select.field-inline {
   body {
     background: #ffffff !important;
     color: #000000 !important;
-    -webkit-print-color-adjust: exact;
-    print-color-adjust: exact;
   }
 
   #app-shell,
   #timer-widget,
   #toast-container,
   #modal-root,
-  #auth-overlay {
+  #auth-overlay,
+  #print-frame {
     display: none !important;
   }
 
@@ -364,12 +363,18 @@ html[data-theme="dark"] select.field-inline {
     color: #000000;
   }
 
-  .print-table th,
-  .print-table td {
-    page-break-inside: avoid;
+  .print-table thead {
+    display: table-header-group;
   }
 
+  .print-table th {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .print-table tr,
   .no-break {
+    break-inside: avoid;
     page-break-inside: avoid;
   }
 }
