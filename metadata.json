@@ -1,0 +1,6 @@
+{
+  "name": "SiGesit Penjas",
+  "description": "Sistem Gerak Cepat & Terintegrasi Administrasi Guru (Kurikulum Merdeka) — SMKN 1 TAMBAKSARI oleh Ade Nuriana.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,230 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isAllowedSection(sectionId) {
+      return sectionId in [
+        'teachers',
+        'classes',
+        'students',
+        'sarpras',
+        'schedules',
+        'tps',
+        'profilDimensions',
+        'customMaterials',
+        'customPoints',
+        'customPointScores',
+        'groups',
+        'attendanceSessions',
+        'gradesKeterampilan',
+        'gradesKebugaran',
+        'gradesPengetahuan',
+        'gradesSikap',
+        'gradesRemedial',
+        'aiDocs'
+      ];
+    }
+
+    function isValidDeviceTag(tag) {
+      return tag is string && tag.size() >= 1 && tag.size() <= 80;
+    }
+
+    function isValidSchoolMap(s) {
+      return s is map
+        && s.keys().hasAll(['instansi', 'cabangDinas', 'nama', 'alamat', 'kota', 'kepsekNama', 'kepsekNip', 'tanggalCetak'])
+        && s.keys().hasOnly(['instansi', 'cabangDinas', 'nama', 'alamat', 'kota', 'kepsekNama', 'kepsekNip', 'tanggalCetak'])
+        && s.instansi is string && s.instansi.size() <= 200
+        && s.cabangDinas is string && s.cabangDinas.size() <= 200
+        && s.nama is string && s.nama.size() <= 200
+        && s.alamat is string && s.alamat.size() <= 300
+        && s.kota is string && s.kota.size() <= 120
+        && s.kepsekNama is string && s.kepsekNama.size() <= 160
+        && s.kepsekNip is string && s.kepsekNip.size() <= 80
+        && s.tanggalCetak is string && s.tanggalCetak.size() <= 32;
+    }
+
+    function isValidWeightsMap(w) {
+      return w is map
+        && w.keys().hasAll(['keterampilan', 'kebugaran', 'pengetahuan', 'sikap', 'kehadiran'])
+        && w.keys().hasOnly(['keterampilan', 'kebugaran', 'pengetahuan', 'sikap', 'kehadiran'])
+        && w.keterampilan is number && w.keterampilan >= 0 && w.keterampilan <= 100
+        && w.kebugaran is number && w.kebugaran >= 0 && w.kebugaran <= 100
+        && w.pengetahuan is number && w.pengetahuan >= 0 && w.pengetahuan <= 100
+        && w.sikap is number && w.sikap >= 0 && w.sikap <= 100
+        && w.kehadiran is number && w.kehadiran >= 0 && w.kehadiran <= 100;
+    }
+
+    function isValidSettingsMap(st) {
+      return st is map
+        && st.keys().hasAll(['tahunAjaran', 'semester', 'kktp', 'weights'])
+        && st.keys().hasOnly(['tahunAjaran', 'semester', 'kktp', 'weights'])
+        && st.tahunAjaran is string && st.tahunAjaran.size() <= 40
+        && st.semester in ['Ganjil', 'Genap']
+        && st.kktp is number && st.kktp >= 0 && st.kktp <= 100
+        && isValidWeightsMap(st.weights);
+    }
+
+    function isValidWorkspaceMeta(data, userId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'schemaVersion',
+          'school',
+          'settings',
+          'mapelList',
+          'customRubrics',
+          'customSikapItems',
+          'assessmentForms',
+          'updatedByDevice',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'schemaVersion',
+          'school',
+          'settings',
+          'mapelList',
+          'customRubrics',
+          'customSikapItems',
+          'assessmentForms',
+          'updatedByDevice',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.schemaVersion is number && data.schemaVersion >= 1 && data.schemaVersion <= 10
+        && isValidSchoolMap(data.school)
+        && isValidSettingsMap(data.settings)
+        && data.mapelList is list && data.mapelList.size() <= 40
+        && (data.mapelList.size() == 0 || data.mapelList[0] is string)
+        && data.customRubrics is map && data.customRubrics.keys().size() <= 50
+        && data.customSikapItems is list && data.customSikapItems.size() <= 30
+        && (data.customSikapItems.size() == 0 || data.customSikapItems[0] is string)
+        && data.assessmentForms is map && data.assessmentForms.keys().size() <= 10
+        && isValidDeviceTag(data.updatedByDevice)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWorkspaceSection(data, userId, sectionId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'section',
+          'items',
+          'itemCount',
+          'updatedByDevice',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'section',
+          'items',
+          'itemCount',
+          'updatedByDevice',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isAllowedSection(sectionId)
+        && data.section == sectionId
+        && data.items is list
+        && data.items.size() <= 2000
+        && (data.items.size() == 0 || data.items[0] is map)
+        && data.itemCount is number
+        && data.itemCount == data.items.size()
+        && isValidDeviceTag(data.updatedByDevice)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /users/{userId}/workspace/meta {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidWorkspaceMeta(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidWorkspaceMeta(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'schemaVersion',
+          'school',
+          'settings',
+          'mapelList',
+          'customRubrics',
+          'customSikapItems',
+          'assessmentForms',
+          'updatedByDevice',
+          'updatedAt'
+        ]);
+      allow delete: if isOwner(userId) && isValidId(userId);
+    }
+
+    match /users/{userId}/sections/{sectionId} {
+      allow get: if isOwner(userId) && isValidId(userId) && isValidId(sectionId) && isAllowedSection(sectionId);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidId(sectionId)
+        && isAllowedSection(sectionId)
+        && isValidWorkspaceSection(incoming(), userId, sectionId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidId(sectionId)
+        && isAllowedSection(sectionId)
+        && isValidWorkspaceSection(incoming(), userId, sectionId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().section == existing().section
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'items',
+          'itemCount',
+          'updatedByDevice',
+          'updatedAt'
+        ]);
+      allow delete: if isOwner(userId) && isValidId(userId) && isValidId(sectionId) && isAllowedSection(sectionId);
+    }
+  }
+}

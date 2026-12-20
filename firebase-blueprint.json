@@ -1,0 +1,160 @@
+{
+  "entities": {
+    "WorkspaceMeta": {
+      "title": "WorkspaceMeta",
+      "description": "Metadata pengaturan sekolah, bobot nilai, daftar mata pelajaran, dan bentuk penilaian milik satu guru.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID pemilik workspace.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "schemaVersion": {
+          "type": "number",
+          "description": "Versi skema sinkronisasi."
+        },
+        "school": {
+          "type": "object",
+          "description": "Identitas sekolah & kop surat resmi tanpa blob base64 logo."
+        },
+        "settings": {
+          "type": "object",
+          "description": "Tahun ajaran, semester, KKTP, dan bobot nilai."
+        },
+        "mapelList": {
+          "type": "array",
+          "description": "Daftar mata pelajaran aktif (maks 40)."
+        },
+        "customRubrics": {
+          "type": "object",
+          "description": "Kustomisasi aspek rubrik keterampilan bawaan."
+        },
+        "customSikapItems": {
+          "type": "array",
+          "description": "Daftar aspek sikap bawaan (maks 30)."
+        },
+        "assessmentForms": {
+          "type": "object",
+          "description": "Definisi bentuk penilaian kustom & override bawaan."
+        },
+        "updatedByDevice": {
+          "type": "string",
+          "description": "Penanda perangkat penulis terakhir untuk mencegah pantulan snapshot.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembuatan dokumen (server timestamp)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembaruan terakhir (server timestamp)."
+        }
+      },
+      "required": [
+        "ownerId",
+        "schemaVersion",
+        "school",
+        "settings",
+        "mapelList",
+        "customRubrics",
+        "customSikapItems",
+        "assessmentForms",
+        "updatedByDevice",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WorkspaceSection": {
+      "title": "WorkspaceSection",
+      "description": "Satu bagian data terpisah (siswa, kelas, jurnal absensi, nilai, dll.) milik satu guru agar efisien kuota baca/tulis.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID pemilik dokumen.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "section": {
+          "type": "string",
+          "description": "Nama bagian data yang diizinkan.",
+          "enum": [
+            "teachers",
+            "classes",
+            "students",
+            "sarpras",
+            "schedules",
+            "tps",
+            "profilDimensions",
+            "customMaterials",
+            "customPoints",
+            "customPointScores",
+            "groups",
+            "attendanceSessions",
+            "gradesKeterampilan",
+            "gradesKebugaran",
+            "gradesPengetahuan",
+            "gradesSikap",
+            "gradesRemedial",
+            "aiDocs"
+          ]
+        },
+        "items": {
+          "type": "array",
+          "description": "Daftar entri native (maks 2000 entri per bagian)."
+        },
+        "itemCount": {
+          "type": "number",
+          "description": "Jumlah entri pada items."
+        },
+        "updatedByDevice": {
+          "type": "string",
+          "description": "Penanda perangkat penulis terakhir.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembuatan dokumen (server timestamp)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembaruan terakhir (server timestamp)."
+        }
+      },
+      "required": [
+        "ownerId",
+        "section",
+        "items",
+        "itemCount",
+        "updatedByDevice",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/workspace/meta": {
+      "schema": {
+        "$ref": "#/entities/WorkspaceMeta"
+      },
+      "description": "Metadata tunggal sekolah, pengaturan, mata pelajaran, dan bentuk penilaian milik guru."
+    },
+    "/users/{userId}/sections/{sectionId}": {
+      "schema": {
+        "$ref": "#/entities/WorkspaceSection"
+      },
+      "description": "Koleksi bagian data akademik terpisah (maks 17 dokumen per akun guru) untuk sinkronisasi real-time antar perangkat."
+    }
+  }
+}

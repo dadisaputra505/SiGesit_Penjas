@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="id" class="dark" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SiGesit Penjas — SMKN 1 TAMBAKSARI | By Ade Nuriana</title>
+    <meta name="description" content="Sistem Gerak Cepat & Terintegrasi Administrasi Guru (Kurikulum Merdeka) — SMKN 1 TAMBAKSARI oleh Ade Nuriana." />
+    <meta property="og:title" content="SiGesit Penjas — SMKN 1 TAMBAKSARI" />
+    <meta property="og:description" content="Sistem Gerak Cepat & Terintegrasi Administrasi Guru (Kurikulum Merdeka) — SMKN 1 TAMBAKSARI oleh Ade Nuriana." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem('sigesit_Penjas_theme');
+          var isDark = t !== 'light';
+          document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
+          document.documentElement.classList.toggle('dark', isDark);
+        } catch (e) {
+          document.documentElement.setAttribute('data-theme', 'dark');
+          document.documentElement.classList.add('dark');
+        }
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
