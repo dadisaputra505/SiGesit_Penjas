@@ -25,19 +25,21 @@ export function AuthScreen() {
       className="min-h-screen flex items-center justify-center p-4 bg-[var(--canvas)]"
     >
       <div className="w-full max-w-[400px] surface-card p-7 space-y-6 shadow-sm">
-        <div className="space-y-2">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-lg bg-[var(--accent)] text-white font-extrabold text-sm inline-flex items-center justify-center shrink-0">
-              SG
-            </div>
-            <div>
-              <h1 className="text-lg font-extrabold text-[var(--text-primary)] tracking-tight leading-tight">
-                SiGesit Penjas
-              </h1>
-              <p className="text-xs text-[var(--text-muted)]">{db.school.nama}</p>
-            </div>
+        <div className="space-y-3 text-center">
+          <div className="flex justify-center">
+            <img
+              src="/images/sigesit-logo.jpg"
+              alt="Logo SiGesit Penjas"
+              className="w-28 h-28 rounded-2xl bg-white p-1.5 object-contain border border-[var(--border)] shadow-sm"
+            />
           </div>
-          <p className="text-xs text-[var(--text-secondary)] pt-1 leading-relaxed">
+          <div className="space-y-0.5">
+            <h1 className="text-lg font-extrabold text-[var(--text-primary)] tracking-tight leading-tight">
+              SiGesit Penjas
+            </h1>
+            <p className="text-xs font-medium text-[var(--text-muted)]">{db.school.nama}</p>
+          </div>
+          <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
             Masuk untuk mengelola data siswa, absensi, perangkat ajar, penilaian, dan leger rapor Kurikulum Merdeka.
           </p>
         </div>

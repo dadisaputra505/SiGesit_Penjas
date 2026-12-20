@@ -5,7 +5,6 @@ import {
   Compass,
   Copy,
   Layers,
-  ListChecks,
   Plus,
   Printer,
   Search,
@@ -19,14 +18,13 @@ import {
   getAllMapel,
   kktpVal,
   parseCSV,
-  parseDec,
   todayIso,
   uid,
 } from '../../lib/calculations';
 import { copyToClipboard, downloadCSV } from '../../lib/storage';
 import { printReports } from '../../lib/printEngine';
-import type { AiDocType, AiDocument, CustomMaterial, CustomPoint, ProfilDimension, TpItem } from '../../types';
-import { ActionToolbar, ClassSelect, EmptyState, Field, SectionHeader, SubTabs } from '../ui/Primitives';
+import type { AiDocType, AiDocument, CustomMaterial, ProfilDimension, TpItem } from '../../types';
+import { ActionToolbar, EmptyState, Field, SectionHeader, SubTabs } from '../ui/Primitives';
 import { ModalFrame } from '../Shell';
 
 export function PerangkatView() {
@@ -35,11 +33,6 @@ export function PerangkatView() {
     updateDb,
     perangkatTab,
     setPerangkatTab,
-    visibleClasses,
-    classId,
-    setClassId,
-    studentsByClass,
-    className,
     activeTeacher,
     activeMapel,
     effectiveMapel,
@@ -56,8 +49,6 @@ export function PerangkatView() {
   const [mapelModal, setMapelModal] = useState<{ open: boolean; oldName: string | null }>({ open: false, oldName: null });
   const [profilModal, setProfilModal] = useState<{ open: boolean; editing: ProfilDimension | null }>({ open: false, editing: null });
   const [materiModal, setMateriModal] = useState<{ open: boolean; editing: CustomMaterial | null }>({ open: false, editing: null });
-  const [pointModal, setPointModal] = useState<{ open: boolean; editing: CustomPoint | null }>({ open: false, editing: null });
-  const [activePointId, setActivePointId] = useState<string>(db.customPoints[0]?.id || '');
 
   // AI Generator state
   const [aiMapel, setAiMapel] = useState(effectiveMapel);
@@ -81,7 +72,6 @@ export function PerangkatView() {
         { id: 'mapel', label: 'Mata Pelajaran', icon: BookMarked },
         { id: 'profil', label: 'Profil Lulusan', icon: Compass },
         { id: 'materi', label: 'Materi', icon: Layers },
-        { id: 'poin', label: 'Poin Kustom', icon: ListChecks },
         { id: 'ai', label: 'Generator Dokumen', icon: Sparkles },
       ]}
     />
@@ -179,7 +169,7 @@ export function PerangkatView() {
           <div className="p-5 border-b border-[var(--border)]">
             <SectionHeader
               title={`Daftar Mata Pelajaran (${mapelList.length})`}
-              description="Perubahan nama mapel otomatis menyinkronkan CP/TP/ATP, Materi, Poin Kustom, dan Data Guru."
+              description="Perubahan nama mapel otomatis menyinkronkan CP/TP/ATP, Materi, dan Data Guru."
               actions={
                 <button
                   type="button"
@@ -200,7 +190,6 @@ export function PerangkatView() {
                   <th className="px-4 py-3 text-left">Nama Mata Pelajaran</th>
                   <th className="px-4 py-3 text-right">TP</th>
                   <th className="px-4 py-3 text-right">Materi</th>
-                  <th className="px-4 py-3 text-right">Poin Kustom</th>
                   <th className="px-5 py-3 text-right">Aksi</th>
                 </tr>
               </thead>
@@ -214,9 +203,6 @@ export function PerangkatView() {
                     </td>
                     <td className="px-4 py-3 text-right font-mono tabular-nums">
                       {db.customMaterials.filter((x) => (x.mapel || 'Penjas') === m).length}
-                    </td>
-                    <td className="px-4 py-3 text-right font-mono tabular-nums">
-                      {db.customPoints.filter((x) => (x.mapel || 'Penjas') === m).length}
                     </td>
                     <td className="px-5 py-3 text-right whitespace-nowrap space-x-2">
                       <button
@@ -480,181 +466,6 @@ export function PerangkatView() {
               }
               setMateriModal({ open: false, editing: null });
               toast('Materi disimpan.', 'success');
-            }}
-          />
-        )}
-      </div>
-    );
-  }
-
-  // --- POIN KUSTOM ---
-  if (perangkatTab === 'poin') {
-    const activePoint = db.customPoints.find((p) => p.id === activePointId) || db.customPoints[0] || null;
-    const students = studentsByClass(classId);
-
-    return (
-      <div className="space-y-5">
-        {tabs}
-        <div className="surface-card p-5 space-y-4">
-          <SectionHeader
-            title="Poin Penilaian Kustom"
-            description="Aspek tambahan (mis. Proyek, Keaktifan, Portofolio) otomatis masuk perhitungan leger rapor."
-            actions={
-              <button
-                type="button"
-                onClick={() => setPointModal({ open: true, editing: null })}
-                className="btn-primary px-3.5 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Tambah Poin</span>
-              </button>
-            }
-          />
-          {db.customPoints.length > 0 ? (
-            <div className="flex flex-wrap gap-2">
-              {db.customPoints.map((p) => {
-                const selected = activePoint?.id === p.id;
-                return (
-                  <div
-                    key={p.id}
-                    className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs ${
-                      selected
-                        ? 'bg-[var(--accent-soft)] border-[var(--accent-ink)] text-[var(--accent-ink)] font-semibold'
-                        : 'bg-[var(--surface-subtle)] border-[var(--border)] text-[var(--text-primary)]'
-                    }`}
-                  >
-                    <button type="button" onClick={() => setActivePointId(p.id)} className="cursor-pointer">
-                      {p.nama} ({p.mapel} · {p.bobot}%)
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        askConfirm('Hapus Poin', `Hapus "${p.nama}" beserta seluruh nilainya?`, () => {
-                          updateDb((prev) => ({
-                            ...prev,
-                            customPoints: prev.customPoints.filter((x) => x.id !== p.id),
-                            customPointScores: prev.customPointScores.filter((x) => x.pointId !== p.id),
-                          }));
-                        }, 'Hapus')
-                      }
-                      className="text-rose-600 dark:text-rose-400 hover:underline cursor-pointer"
-                      aria-label={`Hapus ${p.nama}`}
-                    >
-                      ×
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-          ) : (
-            <EmptyState title="Belum ada poin penilaian kustom." />
-          )}
-        </div>
-
-        {activePoint && (
-          <div className="surface-card overflow-hidden">
-            <div className="p-5 border-b border-[var(--border)]">
-              <SectionHeader
-                title={`Input Nilai: ${activePoint.nama} · Kelas ${className(classId)}`}
-                description={`Bobot ${activePoint.bobot}% · Mapel ${activePoint.mapel}`}
-                actions={<ClassSelect classes={visibleClasses} value={classId} onChange={setClassId} />}
-              />
-            </div>
-            <div className="overflow-x-auto">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th className="px-5 py-3 text-left">Siswa</th>
-                    <th className="px-4 py-3 text-center w-32">Nilai (0–100)</th>
-                    <th className="px-5 py-3 text-left">Catatan</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {students.map((s) => {
-                    const rec = db.customPointScores.find((x) => x.studentId === s.id && x.pointId === activePoint.id);
-                    return (
-                      <tr key={s.id}>
-                        <td className="px-5 py-2.5 font-semibold text-[var(--text-primary)]">{s.nama}</td>
-                        <td className="px-4 py-2 text-center">
-                          <input
-                            type="text"
-                            inputMode="decimal"
-                            aria-label={`Nilai ${activePoint.nama} untuk ${s.nama}`}
-                            value={rec?.score ?? ''}
-                            onChange={(e) => {
-                              const n = parseDec(e.target.value);
-                              const val: number | '' = Number.isFinite(n) ? clamp(n, 0, 100) : '';
-                              updateDb((prev) => {
-                                const idx = prev.customPointScores.findIndex(
-                                  (x) => x.studentId === s.id && x.pointId === activePoint.id,
-                                );
-                                if (idx >= 0) {
-                                  const next = [...prev.customPointScores];
-                                  next[idx] = { ...next[idx], score: val };
-                                  return { ...prev, customPointScores: next };
-                                }
-                                return {
-                                  ...prev,
-                                  customPointScores: [
-                                    ...prev.customPointScores,
-                                    { id: uid('cps'), studentId: s.id, classId, pointId: activePoint.id, score: val, note: '' },
-                                  ],
-                                };
-                              });
-                            }}
-                            placeholder="-"
-                            className="field-inline w-20 px-2 py-1 text-center font-mono font-semibold"
-                          />
-                        </td>
-                        <td className="px-5 py-2">
-                          <input
-                            type="text"
-                            aria-label={`Catatan ${activePoint.nama} untuk ${s.nama}`}
-                            value={rec?.note || ''}
-                            onChange={(e) => {
-                              const note = e.target.value;
-                              updateDb((prev) => {
-                                const idx = prev.customPointScores.findIndex(
-                                  (x) => x.studentId === s.id && x.pointId === activePoint.id,
-                                );
-                                if (idx >= 0) {
-                                  const next = [...prev.customPointScores];
-                                  next[idx] = { ...next[idx], note };
-                                  return { ...prev, customPointScores: next };
-                                }
-                                return {
-                                  ...prev,
-                                  customPointScores: [
-                                    ...prev.customPointScores,
-                                    { id: uid('cps'), studentId: s.id, classId, pointId: activePoint.id, score: '', note },
-                                  ],
-                                };
-                              });
-                            }}
-                            placeholder="Catatan..."
-                            className="field-inline w-full min-w-[160px] px-2.5 py-1"
-                          />
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
-
-        {pointModal.open && (
-          <CustomPointFormModal
-            mapelList={mapelList}
-            defaultMapel={effectiveMapel}
-            onClose={() => setPointModal({ open: false, editing: null })}
-            onSave={(data) => {
-              const nid = uid('pt');
-              updateDb((prev) => ({ ...prev, customPoints: [...prev.customPoints, { id: nid, ...data }] }));
-              setActivePointId(nid);
-              setPointModal({ open: false, editing: null });
-              toast('Poin penilaian kustom ditambahkan.', 'success');
             }}
           />
         )}
@@ -1334,61 +1145,6 @@ function MateriFormModal({
         <Field label="Deskripsi / Pokok Bahasan">
           <textarea rows={3} value={desc} onChange={(e) => setDesc(e.target.value)} className="field-input" />
         </Field>
-        <div className="flex justify-end gap-2 pt-3 border-t border-[var(--border)]">
-          <button type="button" onClick={onClose} className="btn-secondary px-4 py-2 rounded-lg text-xs font-semibold cursor-pointer">
-            Batal
-          </button>
-          <button type="submit" className="btn-primary px-5 py-2 rounded-lg text-xs font-semibold cursor-pointer">
-            Simpan
-          </button>
-        </div>
-      </form>
-    </ModalFrame>
-  );
-}
-
-function CustomPointFormModal({
-  mapelList,
-  defaultMapel,
-  onClose,
-  onSave,
-}: {
-  mapelList: string[];
-  defaultMapel: string;
-  onClose: () => void;
-  onSave: (data: Omit<CustomPoint, 'id'>) => void;
-}) {
-  const [nama, setNama] = useState('');
-  const [mapel, setMapel] = useState(defaultMapel);
-  const [bobot, setBobot] = useState('10');
-  return (
-    <ModalFrame title="Tambah Poin Penilaian Kustom" onClose={onClose} maxWidth="max-w-md">
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (nama.trim()) {
-            onSave({ nama: nama.trim(), mapel, bobot: clamp(parseInt(bobot, 10) || 0, 0, 100) });
-          }
-        }}
-        className="space-y-4"
-      >
-        <Field label="Nama Aspek Penilaian">
-          <input type="text" required value={nama} onChange={(e) => setNama(e.target.value)} placeholder="Mis. Proyek Kelompok" className="field-input" autoFocus />
-        </Field>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Mata Pelajaran">
-            <select value={mapel} onChange={(e) => setMapel(e.target.value)} className="field-input">
-              {mapelList.map((m) => (
-                <option key={m} value={m}>
-                  {m}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Field label="Bobot (%)">
-            <input type="number" min={0} max={100} value={bobot} onChange={(e) => setBobot(e.target.value)} className="field-input font-mono" />
-          </Field>
-        </div>
         <div className="flex justify-end gap-2 pt-3 border-t border-[var(--border)]">
           <button type="button" onClick={onClose} className="btn-secondary px-4 py-2 rounded-lg text-xs font-semibold cursor-pointer">
             Batal

@@ -1046,7 +1046,7 @@ export function PenilaianView() {
                   onExport={() =>
                     downloadCSV(
                       `leger_rapor_${className(classId)}.csv`,
-                      ['nisn', 'nama', 'jk', 'keterampilan', 'kebugaran', 'pengetahuan', 'sikap', 'kehadiran', 'kustom', 'nilai_akhir', 'predikat', 'status', 'deskripsi'],
+                      ['nisn', 'nama', 'jk', 'keterampilan', 'kebugaran', 'pengetahuan', 'sikap', 'kehadiran', 'nilai_akhir', 'predikat', 'status', 'deskripsi'],
                       summaries.map(({ s, sum }) => [
                         s.nisn,
                         s.nama,
@@ -1056,7 +1056,6 @@ export function PenilaianView() {
                         sum.pengetahuan ?? '',
                         sum.sikap ?? '',
                         sum.kehadiran ?? '',
-                        sum.customAvg ?? '',
                         sum.akhir ?? '',
                         sum.predikat,
                         sum.status,
@@ -1080,7 +1079,6 @@ export function PenilaianView() {
                   <th className="px-2.5 py-3 text-right">Peng</th>
                   <th className="px-2.5 py-3 text-right">Skp</th>
                   <th className="px-2.5 py-3 text-right">Hadir</th>
-                  <th className="px-2.5 py-3 text-right">Kustom</th>
                   <th className="px-3 py-3 text-right">Akhir</th>
                   <th className="px-2.5 py-3 text-center">Pred</th>
                   <th className="px-3 py-3 text-left">Status</th>
@@ -1103,7 +1101,6 @@ export function PenilaianView() {
                       <td className="px-2.5 py-3 text-right font-mono tabular-nums">{sum.pengetahuan ?? '-'}</td>
                       <td className="px-2.5 py-3 text-right font-mono tabular-nums">{sum.sikap ?? '-'}</td>
                       <td className="px-2.5 py-3 text-right font-mono tabular-nums">{sum.kehadiran === null ? '-' : `${sum.kehadiran}%`}</td>
-                      <td className="px-2.5 py-3 text-right font-mono tabular-nums">{sum.customAvg ?? '-'}</td>
                       <td className="px-3 py-3 text-right font-mono tabular-nums font-extrabold text-[var(--text-primary)]">
                         {sum.akhir ?? '-'}
                         {sum.remApplied && <span className="ml-1 text-[10px] text-amber-700 dark:text-amber-400">R</span>}
@@ -1122,7 +1119,7 @@ export function PenilaianView() {
                   ))
                 ) : (
                   <tr>
-                    <td colSpan={12}>
+                    <td colSpan={11}>
                       <EmptyState title="Belum ada siswa pada kelas ini." />
                     </td>
                   </tr>

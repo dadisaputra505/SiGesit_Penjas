@@ -328,13 +328,13 @@ export const printReports = {
     const rows = list
       .map((s, i) => {
         const sum = getStudentSummary(db, s.id, classId, mapel);
-        return `<tr><td style="text-align:center">${i + 1}</td><td>${esc(s.nama)}</td><td style="text-align:center">${s.jk}</td><td style="text-align:center">${sum.ket ?? '-'}</td><td style="text-align:center">${sum.kebugaran ?? '-'}</td><td style="text-align:center">${sum.pengetahuan ?? '-'}</td><td style="text-align:center">${sum.sikap ?? '-'}</td><td style="text-align:center">${sum.kehadiran === null ? '-' : sum.kehadiran + '%'}</td><td style="text-align:center">${sum.customAvg ?? '-'}</td><td style="text-align:center"><strong>${sum.akhir ?? '-'}${sum.remApplied ? ' (R)' : ''}</strong></td><td style="text-align:center"><strong>${sum.predikat}</strong></td><td style="text-align:center">${sum.status}</td><td style="font-size:8.5pt">${esc(sum.deskripsi)}</td></tr>`;
+        return `<tr><td style="text-align:center">${i + 1}</td><td>${esc(s.nama)}</td><td style="text-align:center">${s.jk}</td><td style="text-align:center">${sum.ket ?? '-'}</td><td style="text-align:center">${sum.kebugaran ?? '-'}</td><td style="text-align:center">${sum.pengetahuan ?? '-'}</td><td style="text-align:center">${sum.sikap ?? '-'}</td><td style="text-align:center">${sum.kehadiran === null ? '-' : sum.kehadiran + '%'}</td><td style="text-align:center"><strong>${sum.akhir ?? '-'}${sum.remApplied ? ' (R)' : ''}</strong></td><td style="text-align:center"><strong>${sum.predikat}</strong></td><td style="text-align:center">${sum.status}</td><td style="font-size:8.5pt">${esc(sum.deskripsi)}</td></tr>`;
       })
       .join('');
     triggerPrint(
       db,
       teacher,
-      `${metaHeader(db, 'Leger Nilai Akhir (Rapor)', mapel, `Kelas ${clsName} • KKTP ${kktpVal(db)}`)}<table class="print-table"><thead><tr><th>No</th><th>Nama Siswa</th><th>L/P</th><th>Ket</th><th>Keb</th><th>Peng</th><th>Skp</th><th>Hadir</th><th>Kustom</th><th>Akhir</th><th>Pred</th><th>Status</th><th>Deskripsi Rapor</th></tr></thead><tbody>${rows}</tbody></table>`,
+      `${metaHeader(db, 'Leger Nilai Akhir (Rapor)', mapel, `Kelas ${clsName} • KKTP ${kktpVal(db)}`)}<table class="print-table"><thead><tr><th>No</th><th>Nama Siswa</th><th>L/P</th><th>Ket</th><th>Keb</th><th>Peng</th><th>Skp</th><th>Hadir</th><th>Akhir</th><th>Pred</th><th>Status</th><th>Deskripsi Rapor</th></tr></thead><tbody>${rows}</tbody></table>`,
       true,
     );
   },

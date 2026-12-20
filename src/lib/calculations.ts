@@ -315,7 +315,6 @@ export interface StudentSummary {
   pengetahuan: number | null;
   sikap: number | null;
   kehadiran: number | null;
-  customAvg: number | null;
   rawAkhir: number | null;
   akhir: number | null;
   remScore: number | null;
@@ -371,30 +370,6 @@ export function getStudentSummary(
   const att = getAttendanceStats(db, sid, classId || st?.classId || '', activeMapel);
   const kehadiran = att.pct;
 
-  const customPairs: Array<[number, number]> = [];
-  const customFilledVals: Array<{ sc: number; wt: number }> = [];
-  (db.customPoints || []).forEach((pt) => {
-    if (!isAllMapel && String(pt.mapel || 'Penjas') !== String(activeMapel)) return;
-    const rec = (db.customPointScores || []).find(
-      (x) => String(x.studentId) === sid && String(x.pointId) === String(pt.id),
-    );
-    if (rec && rec.score !== '' && Number.isFinite(Number(rec.score))) {
-      const sc = Number(rec.score);
-      const wt = Number(pt.bobot) || 0;
-      customFilledVals.push({ sc, wt });
-      if (wt > 0) customPairs.push([sc, wt]);
-    }
-  });
-
-  let customAvg: number | null = null;
-  if (customFilledVals.length) {
-    const sumW = customFilledVals.reduce((a, x) => a + x.wt, 0);
-    customAvg =
-      sumW > 0
-        ? round1(customFilledVals.reduce((a, x) => a + x.sc * x.wt, 0) / sumW)
-        : round1(customFilledVals.reduce((a, x) => a + x.sc, 0) / customFilledVals.length);
-  }
-
   const w = db.settings.weights || DEFAULT_WEIGHTS;
   const pairs: Array<[number | null, number]> = [
     [ket, Number(w.keterampilan) || 0],
@@ -402,7 +377,6 @@ export function getStudentSummary(
     [pengetahuan, Number(w.pengetahuan) || 0],
     [sikap, Number(w.sikap) || 0],
     [kehadiran, Number(w.kehadiran) || 0],
-    ...customPairs,
   ];
   const validPairs = pairs.filter((pair): pair is [number, number] => pair[0] !== null && pair[1] > 0);
   const wSum = validPairs.reduce((a, [, wt]) => a + wt, 0);
@@ -453,7 +427,6 @@ export function getStudentSummary(
     pengetahuan,
     sikap,
     kehadiran,
-    customAvg,
     rawAkhir,
     akhir,
     remScore,

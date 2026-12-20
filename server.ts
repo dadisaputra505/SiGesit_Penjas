@@ -5,7 +5,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { GoogleGenAI } from '@google/genai';
 
-const PORT = Number(process.env.PORT) || 3000;
+const PORT = 3000;
 const isProd = process.env.NODE_ENV === 'production';
 
 type DocType = 'modul' | 'cp' | 'tp' | 'atp' | 'analisis' | 'kktp';
@@ -116,7 +116,7 @@ async function startServer() {
     const vite = await createViteServer({
       server: {
         middlewareMode: true,
-        hmr: disableHmr ? false : { server: httpServer },
+        ...(disableHmr ? { hmr: false } : {}),
         ws: { server: httpServer },
         watch: disableHmr ? null : {},
       },

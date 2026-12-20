@@ -78,9 +78,11 @@ export function Sidebar() {
       >
         <div className="h-14 px-4 flex items-center justify-between gap-2 border-b border-[var(--border)] shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-lg bg-[var(--accent)] text-white font-extrabold text-xs inline-flex items-center justify-center shrink-0">
-              SG
-            </div>
+            <img
+              src="/images/sigesit-logo.jpg"
+              alt="Logo SiGesit Penjas"
+              className="w-9 h-9 rounded-lg bg-white p-0.5 object-contain border border-[var(--border)] shrink-0"
+            />
             <span className="font-extrabold text-sm text-[var(--text-primary)] tracking-tight whitespace-nowrap truncate">
               SiGesit Penjas
             </span>

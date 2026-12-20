@@ -1,7 +1,7 @@
 export type ThemeMode = 'dark' | 'light';
 export type RouteId = 'dashboard' | 'master' | 'perangkat' | 'jurnal' | 'penilaian' | 'pengaturan';
 export type MasterTab = 'siswa' | 'kelas' | 'kelompok' | 'sarpras';
-export type PerangkatTab = 'tp' | 'mapel' | 'profil' | 'materi' | 'poin' | 'ai';
+export type PerangkatTab = 'tp' | 'mapel' | 'profil' | 'materi' | 'ai';
 export type JurnalTab = 'absen' | 'rekap' | 'riwayat';
 export type PenilaianTab = 'keterampilan' | 'kebugaran' | 'pengetahuan' | 'sikap' | 'bentuk' | 'remedial' | 'leger';
 export type PengaturanTab = 'kop' | 'guru' | 'jadwal' | 'nilai' | 'backup' | 'akun';
