@@ -17,11 +17,11 @@ import {
   clamp,
   getAllMapel,
   kktpVal,
-  parseCSV,
   todayIso,
   uid,
 } from '../../lib/calculations';
-import { copyToClipboard, downloadCSV } from '../../lib/storage';
+import { downloadExcel, parseExcelFile } from '../../lib/excel';
+import { copyToClipboard } from '../../lib/storage';
 import { printReports } from '../../lib/printEngine';
 import type { AiDocType, AiDocument, CustomMaterial, ProfilDimension, TpItem } from '../../types';
 import { ActionToolbar, EmptyState, Field, SectionHeader, SubTabs } from '../ui/Primitives';
@@ -728,16 +728,16 @@ export function PerangkatView() {
                   </button>
                 }
                 onExport={() =>
-                  downloadCSV(
-                    'daftar_cp_tp_atp.csv',
+                  downloadExcel(
+                    'daftar_cp_tp_atp.xlsx',
                     ['kode', 'mapel', 'fase', 'elemen', 'cp', 'tp', 'atp', 'kktp'],
                     filteredTps.map((t) => [t.kode, t.mapel, t.fase, t.elemen, t.cp || '', t.tp, t.atp || '', t.kktp]),
+                    'CP TP ATP',
                   )
                 }
-                onImport={(file) => {
-                  const fr = new FileReader();
-                  fr.onload = () => {
-                    const { data } = parseCSV(String(fr.result || ''));
+                onImport={async (file) => {
+                  try {
+                    const { data } = await parseExcelFile(file);
                     const added: TpItem[] = [];
                     data.forEach((r, idx) => {
                       const tpText = (r.tp || r.tujuan_pembelajaran || '').trim();
@@ -755,10 +755,12 @@ export function PerangkatView() {
                         profilIds: [],
                       });
                     });
+                    if (!added.length) return toast('Tidak ada baris TP valid di file Excel.', 'warning');
                     updateDb((prev) => ({ ...prev, tps: [...prev.tps, ...added] }));
-                    toast(`${added.length} TP berhasil diimpor.`, 'success');
-                  };
-                  fr.readAsText(file);
+                    toast(`${added.length} TP berhasil diimpor dari Excel.`, 'success');
+                  } catch {
+                    toast('Gagal membaca file Excel (.xlsx/.xls). Pastikan format file valid.', 'warning');
+                  }
                 }}
                 onPrint={() => printReports.tp(db, activeTeacher, activeMapel)}
               />

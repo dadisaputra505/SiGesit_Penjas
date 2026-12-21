@@ -10,7 +10,7 @@ import {
   todayIso,
   uid,
 } from '../../lib/calculations';
-import { downloadCSV } from '../../lib/storage';
+import { downloadExcel } from '../../lib/excel';
 import { printReports } from '../../lib/printEngine';
 import type { AbsenCode, AttendanceSession, DraftAbsen } from '../../types';
 import { ActionToolbar, ClassSelect, EmptyState, Field, SectionHeader, SubTabs } from '../ui/Primitives';
@@ -168,7 +168,7 @@ export function JurnalView() {
                           stat.pct ?? '',
                         ];
                       });
-                      downloadCSV(`rekap_absen_${className(classId)}.csv`, headers, rows);
+                      downloadExcel(`rekap_absen_${className(classId)}.xlsx`, headers, rows, 'Rekap Absen');
                     }}
                     onPrint={() => {
                       if (!classId) return toast('Pilih kelas terlebih dahulu.', 'warning');

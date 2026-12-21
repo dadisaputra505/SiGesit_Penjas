@@ -31,7 +31,7 @@ import {
   shuffle,
   uid,
 } from '../../lib/calculations';
-import { downloadCSV } from '../../lib/storage';
+import { downloadExcel } from '../../lib/excel';
 import { printReports } from '../../lib/printEngine';
 import type { KebugaranGrade, PengetahuanGrade } from '../../types';
 import { ActionToolbar, ClassSelect, EmptyState, Field, SectionHeader, StatusText, SubTabs } from '../ui/Primitives';
@@ -478,14 +478,15 @@ export function PenilaianView() {
                     </button>
                   }
                   onExport={() =>
-                    downloadCSV(
-                      `kebugaran_tkji_${className(classId)}.csv`,
+                    downloadExcel(
+                      `kebugaran_tkji_${className(classId)}.xlsx`,
                       ['nama', 'jk', 'lari60', 'gantung_pullup', 'situp', 'loncat', 'lari_jauh', 'skor', 'kategori'],
                       students.map((s) => {
                         const r: Partial<KebugaranGrade> = db.grades.kebugaran.find((x) => x.studentId === s.id) || {};
                         const calc = calcTKJI(s.jk, r);
                         return [s.nama, s.jk, r.lari60 ?? '', r.gantung ?? '', r.baring ?? '', r.loncat ?? '', r.lariJauh ?? '', calc.score ?? '', calc.category];
                       }),
+                      'TKJI',
                     )
                   }
                   onPrint={() => printReports.kebugaran(db, activeTeacher, classId, activeMapel)}
@@ -626,13 +627,14 @@ export function PenilaianView() {
                     </button>
                   }
                   onExport={() =>
-                    downloadCSV(
-                      `pengetahuan_${className(classId)}.csv`,
+                    downloadExcel(
+                      `pengetahuan_${className(classId)}.xlsx`,
                       ['nama', ...cols.map((c) => c.label), 'rata_rata'],
                       students.map((s) => {
                         const r: Partial<PengetahuanGrade> = db.grades.pengetahuan.find((x) => x.studentId === s.id && (x.mapel || 'Penjas') === effectiveMapel) || {};
                         return [s.nama, ...cols.map((c) => r[c.key] ?? ''), avgPengetahuan(db, r) ?? ''];
                       }),
+                      'Pengetahuan',
                     )
                   }
                   onPrint={() => printReports.pengetahuan(db, activeTeacher, classId, effectiveMapel)}
@@ -733,13 +735,14 @@ export function PenilaianView() {
               actions={
                 <ActionToolbar
                   onExport={() =>
-                    downloadCSV(
-                      `sikap_${className(classId)}.csv`,
+                    downloadExcel(
+                      `sikap_${className(classId)}.xlsx`,
                       ['nama', ...items, 'nilai', 'catatan'],
                       students.map((s) => {
                         const g = db.grades.sikap.find((x) => x.studentId === s.id && x.tpId === tpId && (x.formKey || 'default') === sikapFormKey);
                         return [s.nama, ...items.map((_, i) => g?.criteria?.[i] ?? ''), g?.score ?? '', g?.note || ''];
                       }),
+                      'Sikap',
                     )
                   }
                   onPrint={() => printReports.sikap(db, activeTeacher, classId, tpId, sikapFormKey, activeMapel)}
@@ -910,10 +913,11 @@ export function PenilaianView() {
                   </select>
                   <ActionToolbar
                     onExport={() =>
-                      downloadCSV(
-                        `remedial_${className(classId)}.csv`,
+                      downloadExcel(
+                        `remedial_${className(classId)}.xlsx`,
                         ['nama', 'nilai_awal', 'kktp', 'perbaikan', 'catatan'],
                         targets.map((x) => [x.student.nama, x.originVal ?? '', kktp, x.rem?.score ?? '', x.rem?.note || '']),
+                        'Remedial',
                       )
                     }
                     onPrint={() => printReports.remedial(db, activeTeacher, classId, effectiveMapel, remedialRule)}
@@ -1044,8 +1048,8 @@ export function PenilaianView() {
               actions={
                 <ActionToolbar
                   onExport={() =>
-                    downloadCSV(
-                      `leger_rapor_${className(classId)}.csv`,
+                    downloadExcel(
+                      `leger_rapor_${className(classId)}.xlsx`,
                       ['nisn', 'nama', 'jk', 'keterampilan', 'kebugaran', 'pengetahuan', 'sikap', 'kehadiran', 'nilai_akhir', 'predikat', 'status', 'deskripsi'],
                       summaries.map(({ s, sum }) => [
                         s.nisn,
@@ -1061,6 +1065,7 @@ export function PenilaianView() {
                         sum.status,
                         sum.deskripsi,
                       ]),
+                      'Leger Rapor',
                     )
                   }
                   onPrint={() => printReports.leger(db, activeTeacher, classId, activeMapel)}
@@ -1175,13 +1180,14 @@ export function PenilaianView() {
               <ActionToolbar
                 onExport={() => {
                   if (!curBank) return;
-                  downloadCSV(
-                    `keterampilan_${curBank.key}_${className(classId)}.csv`,
+                  downloadExcel(
+                    `keterampilan_${curBank.key}_${className(classId)}.xlsx`,
                     ['nama', 'jk', ...crits, 'nilai', 'catatan'],
                     students.map((s) => {
                       const g = db.grades.keterampilan.find((x) => x.studentId === s.id && x.tpId === tpId && x.rubricKey === curBank.key);
                       return [s.nama, s.jk, ...crits.map((_, i) => g?.criteria?.[i] ?? ''), g?.score ?? '', g?.note || ''];
                     }),
+                    'Keterampilan',
                   );
                 }}
                 onPrint={() => curBank && printReports.keterampilan(db, activeTeacher, classId, tpId, curBank.key, activeMapel)}

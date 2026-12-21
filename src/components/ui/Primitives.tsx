@@ -97,10 +97,11 @@ export function ActionToolbar({
         <button
           type="button"
           onClick={onExport}
+          aria-label="Ekspor file Excel"
           className="btn-secondary px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
         >
           <Download className="w-3.5 h-3.5" />
-          <span>CSV</span>
+          <span>Excel</span>
         </button>
       )}
       {onImport && (
@@ -108,9 +109,9 @@ export function ActionToolbar({
           <input
             ref={inputRef}
             type="file"
-            accept=".csv,text/csv"
+            accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
             className="sr-only"
-            aria-label="Impor file CSV"
+            aria-label="Impor file Excel"
             onChange={(e) => {
               const file = e.target.files?.[0];
               if (file) onImport(file);

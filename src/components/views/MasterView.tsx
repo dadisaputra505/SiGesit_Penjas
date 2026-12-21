@@ -6,12 +6,11 @@ import {
   buildGroupBuckets,
   calcIMT,
   groupGenderStats,
-  parseCSV,
   parseDec,
   todayIso,
   uid,
 } from '../../lib/calculations';
-import { downloadCSV } from '../../lib/storage';
+import { downloadExcel, parseExcelFile } from '../../lib/excel';
 import { printReports } from '../../lib/printEngine';
 import type { ClassRoom, Gender, SarprasItem, Student } from '../../types';
 import { ActionToolbar, ClassSelect, EmptyState, Field, SectionHeader, SubTabs } from '../ui/Primitives';
@@ -70,12 +69,11 @@ export function MasterView() {
     />
   );
 
-  // --- CSV handlers ---
-  const handleImportSiswa = (file: File) => {
+  // --- Excel handlers ---
+  const handleImportSiswa = async (file: File) => {
     if (!classId) return toast('Pilih kelas terlebih dahulu.', 'warning');
-    const fr = new FileReader();
-    fr.onload = () => {
-      const { data } = parseCSV(String(fr.result || ''));
+    try {
+      const { data } = await parseExcelFile(file);
       const added: Student[] = [];
       data.forEach((r) => {
         const nama = (r.nama || r.nama_siswa || r.nama_lengkap || '').trim();
@@ -94,17 +92,17 @@ export function MasterView() {
           medis: (r.medis || r.catatan_medis || '-').trim(),
         });
       });
-      if (!added.length) return toast('Tidak ada baris siswa valid di file CSV.', 'warning');
+      if (!added.length) return toast('Tidak ada baris siswa valid di file Excel.', 'warning');
       updateDb((prev) => ({ ...prev, students: [...prev.students, ...added] }));
-      toast(`${added.length} siswa berhasil diimpor.`, 'success');
-    };
-    fr.readAsText(file);
+      toast(`${added.length} siswa berhasil diimpor dari Excel.`, 'success');
+    } catch {
+      toast('Gagal membaca file Excel (.xlsx/.xls). Pastikan format file valid.', 'warning');
+    }
   };
 
-  const handleImportKelas = (file: File) => {
-    const fr = new FileReader();
-    fr.onload = () => {
-      const { data } = parseCSV(String(fr.result || ''));
+  const handleImportKelas = async (file: File) => {
+    try {
+      const { data } = await parseExcelFile(file);
       let count = 0;
       updateDb((prev) => {
         const nextClasses = [...prev.classes];
@@ -122,15 +120,16 @@ export function MasterView() {
         });
         return { ...prev, classes: nextClasses };
       });
-      toast(`${count} kelas baru berhasil diimpor.`, 'success');
-    };
-    fr.readAsText(file);
+      if (!count) return toast('Tidak ada kelas baru valid di file Excel.', 'warning');
+      toast(`${count} kelas baru berhasil diimpor dari Excel.`, 'success');
+    } catch {
+      toast('Gagal membaca file Excel (.xlsx/.xls). Pastikan format file valid.', 'warning');
+    }
   };
 
-  const handleImportSarpras = (file: File) => {
-    const fr = new FileReader();
-    fr.onload = () => {
-      const { data } = parseCSV(String(fr.result || ''));
+  const handleImportSarpras = async (file: File) => {
+    try {
+      const { data } = await parseExcelFile(file);
       const added: SarprasItem[] = [];
       data.forEach((r) => {
         const nama = (r.nama || r.nama_alat || '').trim();
@@ -145,10 +144,12 @@ export function MasterView() {
           ket: (r.keterangan || r.ket || '').trim(),
         });
       });
+      if (!added.length) return toast('Tidak ada baris sarpras valid di file Excel.', 'warning');
       updateDb((prev) => ({ ...prev, sarpras: [...prev.sarpras, ...added] }));
-      toast(`${added.length} alat sarpras berhasil diimpor.`, 'success');
-    };
-    fr.readAsText(file);
+      toast(`${added.length} alat sarpras berhasil diimpor dari Excel.`, 'success');
+    } catch {
+      toast('Gagal membaca file Excel (.xlsx/.xls). Pastikan format file valid.', 'warning');
+    }
   };
 
   const handleGenerateGroups = (overrideMethod?: string, overrideCount?: number) => {
@@ -196,10 +197,11 @@ export function MasterView() {
                     </button>
                   }
                   onExport={() =>
-                    downloadCSV(
-                      'daftar_kelas.csv',
+                    downloadExcel(
+                      'daftar_kelas.xlsx',
                       ['nama_kelas', 'fase', 'wali_kelas', 'jumlah_siswa'],
                       visibleClasses.map((c) => [c.nama, c.fase, c.waliKelas, studentsByClass(c.id).length]),
+                      'Daftar Kelas',
                     )
                   }
                   onImport={handleImportKelas}
@@ -448,7 +450,7 @@ export function MasterView() {
                     if (st) rows.push([it.name, st.nisn, st.nama, st.jk]);
                   });
                 });
-                downloadCSV(`kelompok_${activeGroupSet.name}.csv`, ['kelompok', 'nisn', 'nama', 'jk'], rows);
+                downloadExcel(`kelompok_${activeGroupSet.name}.xlsx`, ['kelompok', 'nisn', 'nama', 'jk'], rows, 'Kelompok');
               }}
               onPrint={() => {
                 if (!activeGroupSet) return toast('Belum ada set kelompok untuk dicetak.', 'warning');
@@ -634,10 +636,11 @@ export function MasterView() {
                     </button>
                   }
                   onExport={() =>
-                    downloadCSV(
-                      'inventaris_sarpras.csv',
+                    downloadExcel(
+                      'inventaris_sarpras.xlsx',
                       ['nama', 'kategori', 'jumlah', 'baik', 'rusak', 'keterangan'],
                       db.sarpras.map((s) => [s.nama, s.kategori, s.jumlah, s.baik, s.rusak, s.ket]),
+                      'Sarpras',
                     )
                   }
                   onImport={handleImportSarpras}
@@ -742,13 +745,14 @@ export function MasterView() {
                   </button>
                 }
                 onExport={() =>
-                  downloadCSV(
-                    `siswa_${className(classId)}.csv`,
+                  downloadExcel(
+                    `siswa_${className(classId)}.xlsx`,
                     ['nisn', 'nama', 'jk', 'tb', 'bb', 'imt', 'kategori_imt', 'medis'],
                     students.map((s) => {
                       const imt = calcIMT(s.tb, s.bb);
                       return [s.nisn, s.nama, s.jk, s.tb, s.bb, imt.val, imt.label, s.medis];
                     }),
+                    'Siswa',
                   )
                 }
                 onImport={handleImportSiswa}
